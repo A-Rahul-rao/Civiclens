@@ -3,23 +3,29 @@ import streamlit as st
 import cv2
 import numpy as np
 import pandas as pd
+
 from PIL import Image
 from datetime import datetime
 
-# =========================================================
-# CIVICLENS | FUTURISTIC ROAD INTELLIGENCE DASHBOARD
-# =========================================================
+from backend.detector import detect_road_damage, MODEL_PATH
+
+
+# ============================================================
+# CIVICLENS | ROAD INTELLIGENCE PLATFORM
+# Prototype 0.4
+# ============================================================
 
 st.set_page_config(
     page_title="CivicLens | AI Command Centre",
-    page_icon="🛰️",
+    page_icon="🛣️",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# =========================================================
+
+# ============================================================
 # SESSION STATE
-# =========================================================
+# ============================================================
 
 if "analysis_count" not in st.session_state:
     st.session_state.analysis_count = 0
@@ -27,12 +33,28 @@ if "analysis_count" not in st.session_state:
 if "last_analysis" not in st.session_state:
     st.session_state.last_analysis = None
 
-# =========================================================
-# CUSTOM DESIGN SYSTEM
-# =========================================================
+
+# ============================================================
+# SYSTEM CONFIGURATION
+# ============================================================
+
+MODEL_AVAILABLE = MODEL_PATH.is_file()
+
+CLASS_NAMES = {
+    0: "Longitudinal Crack",
+    1: "Transverse Crack",
+    2: "Alligator Crack",
+    3: "Pothole"
+}
+
+
+# ============================================================
+# CUSTOM CSS
+# ============================================================
 
 st.markdown("""
 <style>
+
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap');
 
 .stApp {
@@ -54,7 +76,7 @@ st.markdown("""
 
 .block-container {
     padding-top: 2rem;
-    padding-bottom: 2rem;
+    padding-bottom: 3rem;
     max-width: 1500px;
 }
 
@@ -67,28 +89,17 @@ p, label, li {
     color: #b7c8dc;
 }
 
-code {
-    color: #67e8f9 !important;
-}
-
 .hero {
-    background: linear-gradient(110deg, #10233c, #0c3945 70%, #104b4d);
+    background: linear-gradient(
+        110deg,
+        #10233c,
+        #0c3945 70%,
+        #104b4d
+    );
     border: 1px solid #226078;
     border-radius: 18px;
     padding: 30px;
-    position: relative;
-    overflow: hidden;
-    margin-bottom: 22px;
-}
-
-.hero:after {
-    content: "C/L";
-    position: absolute;
-    right: 35px;
-    top: 0px;
-    font-size: 100px;
-    font-weight: 800;
-    color: rgba(103, 232, 249, 0.07);
+    margin-bottom: 25px;
 }
 
 .eyebrow {
@@ -99,186 +110,114 @@ code {
     margin-bottom: 12px;
 }
 
-.hero h1 {
+.hero-title {
     font-size: 38px;
     font-weight: 800;
-    margin: 0;
-}
-
-.hero p {
-    color: #c5d9e9;
-    font-size: 14px;
-    margin-top: 12px;
-    max-width: 700px;
-}
-
-.status-pill {
-    display: inline-block;
-    border: 1px solid #168b82;
-    color: #5eead4;
-    background: rgba(20, 184, 166, 0.10);
-    padding: 6px 12px;
-    border-radius: 30px;
-    font-family: 'Space Mono', monospace;
-    font-size: 10px;
-    margin-top: 12px;
+    color: #f0f7ff;
+    margin-bottom: 12px;
 }
 
 .panel {
-    background: linear-gradient(145deg, #121f32, #0d1929);
-    border: 1px solid #253b53;
-    border-radius: 13px;
-    padding: 19px;
-    min-height: 115px;
+    background: #101d2e;
+    border: 1px solid #263d57;
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 12px;
 }
 
 .panel-label {
-    font-size: 11px;
-    color: #8da7c0;
-    letter-spacing: 1.2px;
-    text-transform: uppercase;
+    color: #8eb4dc;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    margin-bottom: 12px;
 }
 
 .panel-value {
     color: #67e8f9;
     font-size: 25px;
     font-weight: 800;
-    margin-top: 12px;
 }
 
 .panel-note {
-    font-size: 11px;
-    color: #8298af;
-    margin-top: 5px;
+    color: #8ba5c2;
+    font-size: 12px;
+    margin-top: 8px;
 }
 
-.section-tag {
-    color: #67e8f9;
+.section-heading {
     font-family: 'Space Mono', monospace;
+    color: #67e8f9;
     font-size: 11px;
-    letter-spacing: 1.4px;
+    letter-spacing: 2px;
+    margin-top: 25px;
     margin-bottom: 8px;
 }
 
-.section-title {
-    font-size: 21px;
-    font-weight: 700;
-    color: #edf6ff;
-    margin-bottom: 15px;
-}
-
-.small-muted {
-    color: #8298af;
-    font-size: 12px;
-}
-
-hr {
-    border-color: #20364d !important;
+.status-pill {
+    display: inline-block;
+    padding: 8px 14px;
+    border: 1px solid #087f75;
+    border-radius: 30px;
+    color: #5eead4;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    margin-top: 15px;
 }
 
 div.stButton > button {
-    background: linear-gradient(100deg, #087e8b, #0eaaa1);
+    background: linear-gradient(90deg, #087f8c, #0da99c);
     color: white;
-    border: 1px solid #35c6ce;
-    border-radius: 8px;
+    border: 1px solid #20c9c0;
+    border-radius: 9px;
     font-weight: 700;
-    min-height: 44px;
-    transition: 0.2s;
+    min-height: 45px;
 }
 
 div.stButton > button:hover {
     border-color: #67e8f9;
     color: white;
-    box-shadow: 0 0 18px rgba(34, 211, 238, 0.25);
 }
 
-[data-testid="stFileUploader"] {
+div[data-testid="stMetric"] {
     background: #101d2e;
-    border: 1px dashed #32718a;
+    border: 1px solid #263d57;
     border-radius: 12px;
-    padding: 14px;
+    padding: 16px;
 }
 
-[data-testid="stMetric"] {
-    background: #111f31;
-    border: 1px solid #263c55;
-    padding: 14px;
-    border-radius: 10px;
+hr {
+    border-color: #263d57;
 }
 
-[data-testid="stMetricValue"] {
-    color: #67e8f9;
-}
-
-div[data-testid="stAlert"] {
-    border-radius: 9px;
-}
-
-.footer {
-    border-top: 1px solid #20364d;
-    padding-top: 18px;
-    margin-top: 40px;
-    color: #68829d;
-    font-family: 'Space Mono', monospace;
-    font-size: 10px;
-    text-align: center;
-}
 </style>
 """, unsafe_allow_html=True)
 
-# =========================================================
-# SIDEBAR
-# =========================================================
 
-with st.sidebar:
+# ============================================================
+# REUSABLE UI FUNCTIONS
+# ============================================================
 
-    st.markdown("## 🛰️ CivicLens")
+def hero(eyebrow, title, description, status):
+    st.markdown(f"""
+    <div class="hero">
+        <div class="eyebrow">{eyebrow}</div>
+        <div class="hero-title">{title}</div>
+        <p>{description}</p>
+        <span class="status-pill">● {status}</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+def section_heading(number, title):
     st.markdown(
-        '<div class="eyebrow">ROAD INTELLIGENCE SYSTEM</div>',
+        f'<div class="section-heading">{number}</div>',
         unsafe_allow_html=True
     )
+    st.subheader(title)
 
-    st.divider()
 
-    page = st.radio(
-        "COMMAND NAVIGATION",
-        ["Mission Control", "Image Analysis", "System Information"],
-        label_visibility="visible"
-    )
-
-    st.divider()
-
-    st.markdown("### SYSTEM TELEMETRY")
-
-    st.markdown(
-        "<span style='color:#5eead4'>● APPLICATION ONLINE</span>",
-        unsafe_allow_html=True
-    )
-
-    st.markdown(
-        "<span style='color:#fbbf24'>● AI MODEL NOT CONNECTED</span>",
-        unsafe_allow_html=True
-    )
-
-    st.caption("Processing engine: OpenCV")
-    st.caption("Interface: Streamlit")
-    st.caption("Runtime: Python 3.11")
-
-    st.divider()
-
-    st.markdown("### SESSION DATA")
-    st.metric("Images analysed", st.session_state.analysis_count)
-
-    st.divider()
-
-    st.caption("CIVICLENS // PROTOTYPE 0.3")
-    st.caption("Educational research project")
-
-# =========================================================
-# REUSABLE COMPONENTS
-# =========================================================
-
-def metric_panel(label, value, note):
+def panel(label, value, note):
     st.markdown(f"""
     <div class="panel">
         <div class="panel-label">{label}</div>
@@ -288,172 +227,171 @@ def metric_panel(label, value, note):
     """, unsafe_allow_html=True)
 
 
-def section_heading(tag, title):
+# ============================================================
+# SIDEBAR
+# ============================================================
+
+with st.sidebar:
+
+    st.markdown("## 🛣️ CivicLens")
+
     st.markdown(
-        f'<div class="section-tag">{tag}</div>'
-        f'<div class="section-title">{title}</div>',
+        '<div class="eyebrow">ROAD INTELLIGENCE SYSTEM</div>',
         unsafe_allow_html=True
     )
 
+    st.divider()
 
-def page_footer():
-    st.markdown("""
-    <div class="footer">
-        CIVICLENS // AI-POWERED ROAD INTELLIGENCE<br>
-        COMPUTER VISION RESEARCH PROTOTYPE // VERSION 0.3
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown("### COMMAND NAVIGATION")
+
+    page = st.radio(
+        "Navigation",
+        [
+            "Mission Control",
+            "Image Analysis",
+            "System Information"
+        ],
+        label_visibility="collapsed"
+    )
+
+    st.divider()
+
+    st.markdown("### SYSTEM TELEMETRY")
+
+    st.success("APPLICATION ONLINE")
+
+    if MODEL_AVAILABLE:
+        st.success("YOLO MODEL AVAILABLE")
+    else:
+        st.warning("YOLO MODEL NOT CONNECTED")
+
+    st.caption("Processing engine: OpenCV")
+    st.caption("AI framework: Ultralytics YOLO")
+    st.caption("Interface: Streamlit")
+    st.caption("Runtime: Python 3.11")
+
+    st.divider()
+
+    st.markdown("### SESSION DATA")
+
+    st.metric(
+        "Images analysed",
+        st.session_state.analysis_count
+    )
+
+    st.caption("CIVICLENS // PROTOTYPE 0.4")
 
 
-# =========================================================
+# ============================================================
 # MISSION CONTROL
-# =========================================================
+# ============================================================
 
 if page == "Mission Control":
 
-    st.markdown("""
-    <div class="hero">
-        <div class="eyebrow">CIVIC INFRASTRUCTURE // COMMAND CENTRE</div>
-        <h1>Road Intelligence System</h1>
-        <p>
-            A computer vision platform for analysing road surfaces
-            and developing automated road damage detection.
-        </p>
-        <span class="status-pill">● SYSTEM OPERATIONAL</span>
-    </div>
-    """, unsafe_allow_html=True)
-
-    # Top-level metrics
+    hero(
+        "CIVIC INFRASTRUCTURE // COMMAND CENTRE",
+        "Road Intelligence System",
+        "A computer vision platform for analysing road surfaces "
+        "and developing automated road damage detection.",
+        "SYSTEM OPERATIONAL"
+    )
 
     a, b, c, d = st.columns(4)
 
     with a:
-        metric_panel("Detection classes", "04", "Configured categories")
+        panel(
+            "DETECTION CLASSES",
+            "04",
+            "Configured categories"
+        )
 
     with b:
-        metric_panel(
-            "Images analysed",
+        panel(
+            "IMAGES ANALYSED",
             str(st.session_state.analysis_count),
             "Current application session"
         )
 
     with c:
-        metric_panel("Vision engine", "OpenCV", "Image processing")
+        panel(
+            "VISION ENGINE",
+            "OpenCV",
+            "Image processing"
+        )
 
     with d:
-        metric_panel("AI inference", "OFFLINE", "YOLO integration pending")
+        panel(
+            "AI INFERENCE",
+            "ONLINE" if MODEL_AVAILABLE else "PENDING",
+            "YOLO model status"
+        )
 
-    st.write("")
+    section_heading("01 // OPERATIONS", "Analysis Workspace")
 
-    left, right = st.columns([1.5, 1])
+    left, right = st.columns(2)
 
     with left:
-
-        section_heading("01 // OPERATIONS", "Analysis Workspace")
-
-        st.markdown("""
-        <div class="panel">
-            <div class="panel-label">PRIMARY FUNCTION</div>
-            <div class="panel-value">Road Image Analysis</div>
-            <div class="panel-note">
-                Upload road photographs and inspect their visual characteristics.
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-        if st.button("OPEN IMAGE ANALYSIS →", use_container_width=True):
-            st.session_state.navigate_analysis = True
-            st.rerun()
+        panel(
+            "PRIMARY FUNCTION",
+            "Road Image Analysis",
+            "Upload road photographs and inspect their "
+            "visual characteristics."
+        )
 
     with right:
+        panel(
+            "DETECTION MODEL",
+            "READY" if MODEL_AVAILABLE else "PENDING",
+            str(MODEL_PATH)
+        )
 
-        section_heading("02 // MODEL STATUS", "AI Readiness")
+    section_heading("02 // DETECTION CLASSES", "Supported Road Damage")
 
-        st.markdown("""
-        <div class="panel">
-            <div class="panel-label">DETECTION MODEL</div>
-            <div class="panel-value" style="color:#fbbf24">PENDING</div>
-            <div class="panel-note">
-                Trained YOLO weights are not loaded on this machine.
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+    class_columns = st.columns(4)
 
-    st.write("")
-
-    section_heading("03 // CLASS CONFIGURATION", "Target Detection Categories")
-
-    classes = [
-        ("00", "Longitudinal Crack", "Road cracks running along the direction of travel"),
-        ("01", "Transverse Crack", "Road cracks running across the direction of travel"),
-        ("02", "Alligator Crack", "Interconnected cracking patterns"),
-        ("03", "Pothole", "Localised cavities and missing road material")
-    ]
-
-    cols = st.columns(4)
-
-    for col, (number, name, description) in zip(cols, classes):
-        with col:
-            st.markdown(f"""
-            <div class="panel">
-                <div class="eyebrow">CLASS {number}</div>
-                <div style="color:#67e8f9;font-weight:700;font-size:16px">
-                    {name}
-                </div>
-                <div class="panel-note">{description}</div>
-            </div>
-            """, unsafe_allow_html=True)
-
-    st.write("")
-
-    section_heading("04 // SYSTEM INFORMATION", "Current Capabilities")
-
-    x, y, z = st.columns(3)
-
-    with x:
-        st.markdown("**Image ingestion**")
-        st.caption("JPG, JPEG, JFIF and PNG uploads")
-
-    with y:
-        st.markdown("**Visual processing**")
-        st.caption("Grayscale conversion and Canny edge detection")
-
-    with z:
-        st.markdown("**AI classification**")
-        st.caption("Awaiting trained YOLO model integration")
-
-    page_footer()
+    for column, name in zip(
+        class_columns,
+        [
+            "Longitudinal Crack",
+            "Transverse Crack",
+            "Alligator Crack",
+            "Pothole"
+        ]
+    ):
+        with column:
+            panel("DAMAGE CATEGORY", name, "YOLO detection class")
 
 
-# =========================================================
+# ============================================================
 # IMAGE ANALYSIS
-# =========================================================
+# ============================================================
 
 elif page == "Image Analysis":
 
-    st.markdown("""
-    <div class="hero">
-        <div class="eyebrow">COMPUTER VISION // IMAGE PROCESSING</div>
-        <h1>Image Analysis Lab</h1>
-        <p>
-            Inspect road photographs using computer vision
-            and examine image-level characteristics.
-        </p>
-        <span class="status-pill">● PROCESSING ENGINE READY</span>
-    </div>
-    """, unsafe_allow_html=True)
+    hero(
+        "COMPUTER VISION // IMAGE PROCESSING",
+        "Image Analysis Lab",
+        "Upload a road photograph to perform image analysis "
+        "and AI-based road damage detection.",
+        "PROCESSING ENGINE READY"
+    )
 
     section_heading("01 // INPUT", "Upload Road Photograph")
 
     uploaded_file = st.file_uploader(
-        "Select an image for analysis",
+        "Select a road photograph",
         type=["jpg", "jpeg", "jfif", "png"]
     )
 
     if uploaded_file is not None:
 
-        image = Image.open(uploaded_file).convert("RGB")
-        image_array = np.array(image)
+        try:
+            image = Image.open(uploaded_file).convert("RGB")
+            image_array = np.array(image)
+
+        except Exception as error:
+            st.error(f"Unable to read image: {error}")
+            st.stop()
 
         st.success("Image received successfully.")
 
@@ -469,10 +407,12 @@ elif page == "Image Analysis":
 
             st.metric("Image width", f"{image.width} px")
             st.metric("Image height", f"{image.height} px")
+
             st.metric(
                 "Image resolution",
                 f"{image.width * image.height:,} px"
             )
+
             st.metric(
                 "File size",
                 f"{uploaded_file.size / (1024 * 1024):.2f} MB"
@@ -480,9 +420,16 @@ elif page == "Image Analysis":
 
         st.divider()
 
-        if st.button("▶ EXECUTE IMAGE ANALYSIS", use_container_width=True):
+        if st.button(
+            "▶ EXECUTE CIVICLENS ANALYSIS",
+            use_container_width=True
+        ):
 
-            with st.spinner("Running computer vision operations..."):
+            with st.spinner("Processing road photograph..."):
+
+                # --------------------------------------------
+                # OPENCV IMAGE PROCESSING
+                # --------------------------------------------
 
                 gray = cv2.cvtColor(
                     image_array,
@@ -498,7 +445,9 @@ elif page == "Image Analysis":
                 edge_pixels = int(np.count_nonzero(edges))
                 total_pixels = edges.size
 
-                edge_ratio = (edge_pixels / total_pixels) * 100
+                edge_ratio = (
+                    edge_pixels / total_pixels
+                ) * 100
 
                 mean_brightness = float(np.mean(gray))
                 contrast = float(np.std(gray))
@@ -514,35 +463,78 @@ elif page == "Image Analysis":
                     "Pixel count": histogram
                 })
 
+                # --------------------------------------------
+                # YOLO AI INFERENCE
+                # --------------------------------------------
+
+                annotated_image = None
+                detections = []
+                ai_status = "MODEL_NOT_AVAILABLE"
+                ai_error = None
+
+                if MODEL_AVAILABLE:
+
+                    try:
+                        annotated_image, detections = (
+                            detect_road_damage(
+                                image,
+                                confidence=0.25,
+                                image_size=640
+                            )
+                        )
+
+                        ai_status = "SUCCESS"
+
+                    except Exception as error:
+                        ai_status = "ERROR"
+                        ai_error = str(error)
+
+                # --------------------------------------------
+                # SAVE SESSION RESULTS
+                # --------------------------------------------
+
                 st.session_state.analysis_count += 1
 
                 st.session_state.last_analysis = {
                     "edge_ratio": edge_ratio,
                     "brightness": mean_brightness,
-                    "contrast": contrast
+                    "contrast": contrast,
+                    "ai_status": ai_status,
+                    "detections": detections
                 }
+
+            # =================================================
+            # OPENCV RESULTS
+            # =================================================
 
             st.success("Image processing completed.")
 
-            section_heading("02 // OUTPUT", "Computer Vision Results")
+            section_heading(
+                "02 // COMPUTER VISION",
+                "Image Processing Results"
+            )
 
             r1, r2, r3 = st.columns(3)
 
-            with r1:
-                st.metric("Edge pixel ratio", f"{edge_ratio:.2f}%")
-
-            with r2:
-                st.metric("Mean brightness", f"{mean_brightness:.1f}/255")
-
-            with r3:
-                st.metric("Grayscale contrast", f"{contrast:.1f}")
-
-            st.caption(
-                "These are image-level measurements, not damage severity "
-                "or AI confidence scores."
+            r1.metric(
+                "Edge pixel ratio",
+                f"{edge_ratio:.2f}%"
             )
 
-            st.divider()
+            r2.metric(
+                "Mean brightness",
+                f"{mean_brightness:.1f}/255"
+            )
+
+            r3.metric(
+                "Grayscale contrast",
+                f"{contrast:.1f}"
+            )
+
+            st.caption(
+                "These are image-level measurements, not "
+                "road damage severity measurements."
+            )
 
             visual_col, edge_col = st.columns(2)
 
@@ -558,9 +550,10 @@ elif page == "Image Analysis":
                     clamp=True
                 )
 
-            st.divider()
-
-            section_heading("03 // SIGNAL ANALYSIS", "Image Intensity Distribution")
+            section_heading(
+                "03 // SIGNAL ANALYSIS",
+                "Image Intensity Distribution"
+            )
 
             st.line_chart(
                 histogram_df,
@@ -569,79 +562,141 @@ elif page == "Image Analysis":
                 height=260
             )
 
-            st.divider()
+            # =================================================
+            # YOLO RESULTS
+            # =================================================
 
-            section_heading("04 // AI INFERENCE", "Detection Status")
-
-            st.warning(
-                "YOLO model not connected. No road damage classes, "
-                "bounding boxes or confidence scores have been generated."
+            section_heading(
+                "04 // AI INFERENCE",
+                "Road Damage Detection"
             )
+
+            if ai_status == "SUCCESS":
+
+                st.success("YOLO inference completed successfully.")
+
+                st.metric(
+                    "Total detections",
+                    len(detections)
+                )
+
+                if detections:
+
+                    detection_df = pd.DataFrame([
+                        {
+                            "Damage class": item["class_name"],
+                            "Confidence": (
+                                f'{item["confidence"]:.1%}'
+                            ),
+                            "Bounding box": (
+                                f'{item["bounding_box"]["x1"]}, '
+                                f'{item["bounding_box"]["y1"]}, '
+                                f'{item["bounding_box"]["x2"]}, '
+                                f'{item["bounding_box"]["y2"]}'
+                            )
+                        }
+                        for item in detections
+                    ])
+
+                    st.markdown("#### DETECTION REPORT")
+
+                    st.dataframe(
+                        detection_df,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+
+                    st.markdown("#### YOLO DETECTION OUTPUT")
+
+                    st.image(
+                        annotated_image,
+                        use_container_width=True
+                    )
+
+                    class_counts = (
+                        pd.Series(
+                            [
+                                item["class_name"]
+                                for item in detections
+                            ]
+                        )
+                        .value_counts()
+                        .rename_axis("Damage class")
+                        .reset_index(name="Detections")
+                    )
+
+                    st.markdown("#### DAMAGE CLASS DISTRIBUTION")
+
+                    st.bar_chart(
+                        class_counts,
+                        x="Damage class",
+                        y="Detections"
+                    )
+
+                else:
+                    st.info("No road damage objects detected.")
+
+            elif ai_status == "MODEL_NOT_AVAILABLE":
+
+                st.warning(
+                    "YOLO model weights are not available on this "
+                    "computer. OpenCV analysis completed successfully. "
+                    "AI inference is awaiting model transfer."
+                )
+
+            else:
+
+                st.error("YOLO inference failed.")
+                st.code(ai_error)
 
     else:
 
         st.info(
-            "Waiting for input image. Upload a road photograph to start."
+            "Waiting for input image. Upload a road photograph "
+            "to begin analysis."
         )
 
-        st.markdown("""
-        <div class="panel">
-            <div class="eyebrow">SUPPORTED INPUT FORMATS</div>
-            <div class="panel-value">JPG / JPEG / JFIF / PNG</div>
-            <div class="panel-note">
-                Image processing will begin after upload and user confirmation.
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    page_footer()
+        panel(
+            "SUPPORTED INPUT FORMATS",
+            "JPG / JPEG / PNG",
+            "Image processing begins after user confirmation."
+        )
 
 
-# =========================================================
+# ============================================================
 # SYSTEM INFORMATION
-# =========================================================
+# ============================================================
 
 elif page == "System Information":
 
-    st.markdown("""
-    <div class="hero">
-        <div class="eyebrow">SYSTEM ARCHITECTURE // PROJECT DOCUMENTATION</div>
-        <h1>CivicLens Technical Centre</h1>
-        <p>Project architecture, development status and technical stack.</p>
-        <span class="status-pill">● DOCUMENTATION</span>
-    </div>
-    """, unsafe_allow_html=True)
+    hero(
+        "SYSTEM ARCHITECTURE // PROJECT DOCUMENTATION",
+        "CivicLens Technical Centre",
+        "Project architecture, development status and technical stack.",
+        "DOCUMENTATION"
+    )
 
     section_heading("01 // ARCHITECTURE", "Technology Stack")
 
-    stack = pd.DataFrame({
-        "Component": [
-            "Programming language",
-            "Web framework",
-            "Computer vision",
-            "Numerical processing",
-            "Image handling",
-            "AI detection model"
-        ],
-        "Technology": [
-            "Python 3.11",
-            "Streamlit",
-            "OpenCV",
-            "NumPy",
-            "Pillow",
-            "Ultralytics YOLO (planned)"
-        ],
-        "Status": [
-            "Active",
-            "Active",
-            "Active",
-            "Active",
-            "Active",
-            "Pending integration"
+    stack = pd.DataFrame([
+        ["Programming language", "Python 3.11", "Active"],
+        ["Web framework", "Streamlit", "Active"],
+        ["Computer vision", "OpenCV", "Active"],
+        ["Numerical processing", "NumPy", "Active"],
+        ["Image handling", "Pillow", "Active"],
+        ["Data analysis", "Pandas", "Active"],
+        [
+            "AI detection model",
+            "Ultralytics YOLO",
+            "Available" if MODEL_AVAILABLE else "Awaiting weights"
         ]
-    })
+    ], columns=["Component", "Technology", "Status"])
 
-    st.dataframe(stack, use_container_width=True, hide_index=True)
+    st.dataframe(
+        stack,
+        use_container_width=True,
+        hide_index=True
+    )
 
     section_heading("02 // DEVELOPMENT", "Project Roadmap")
 
@@ -650,17 +705,22 @@ elif page == "System Information":
         ("02", "YOLO model training", "Home PC development"),
         ("03", "Streamlit interface", "Operational"),
         ("04", "Image processing", "Operational"),
-        ("05", "YOLO model integration", "Pending"),
-        ("06", "Bounding-box visualisation", "Pending"),
-        ("07", "Detection report generation", "Pending")
+        (
+            "05",
+            "YOLO model integration",
+            "Available" if MODEL_AVAILABLE else "Pending model transfer"
+        ),
+        ("06", "Bounding-box visualisation", "Pending testing"),
+        ("07", "Detection report generation", "Pending testing")
     ]
 
-    for number, title, status in roadmap:
+    for number, task, status in roadmap:
+
         st.markdown(f"""
-        <div class="panel" style="margin-bottom:9px;min-height:65px">
-            <span style="color:#67e8f9;font-family:'Space Mono'">{number}</span>
-            &nbsp;&nbsp; <b>{title}</b>
-            <span style="float:right;color:#94a3b8;font-size:12px">
+        <div class="panel">
+            <b style="color:#67e8f9;">{number}</b>
+            &nbsp;&nbsp; <b>{task}</b>
+            <span style="float:right;color:#8eb4dc;">
                 {status}
             </span>
         </div>
@@ -668,15 +728,37 @@ elif page == "System Information":
 
     section_heading("03 // RESEARCH", "Detection Class Definitions")
 
-    st.write("""
-    **Longitudinal crack:** Cracking that generally follows the direction
-    of the road.
+    definitions = [
+        (
+            "Longitudinal Crack",
+            "Cracking that generally follows the direction of the road."
+        ),
+        (
+            "Transverse Crack",
+            "Cracking that generally runs across the road."
+        ),
+        (
+            "Alligator Crack",
+            "Interconnected cracks forming a fatigue-like pattern."
+        ),
+        (
+            "Pothole",
+            "A localized depression or cavity in the road surface."
+        )
+    ]
 
-    **Transverse crack:** Cracking that generally crosses the road direction.
+    for name, description in definitions:
 
-    **Alligator crack:** Interconnected cracks forming a network-like pattern.
+        st.markdown(f"**{name}:** {description}")
 
-    **Pothole:** A localised depression or cavity caused by material loss.
-    """)
+    st.divider()
 
-    page_footer()
+    st.caption(
+        "CIVICLENS // ROAD INTELLIGENCE PLATFORM // "
+        f"Prototype 0.4 // {datetime.now().strftime('%d %B %Y')}"
+    )
+
+
+# ============================================================
+# END OF APPLICATION
+# ============================================================
