@@ -715,12 +715,11 @@ if st.session_state.Navigation == "Mission Control":
 
         st.write("")
 
-        if st.button(
+        st.button(
             "Open Image Analysis  →",
-            use_container_width=True
-        ):
-            navigate_to_analysis()
-            st.rerun()
+            use_container_width=True,
+            on_click=navigate_to_analysis
+        )
 
     with right:
 
