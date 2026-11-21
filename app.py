@@ -867,7 +867,7 @@ elif st.session_state.Navigation == "Image Analysis":
                     "Detection confidence",
                     0.01,
                     0.50,
-                    0.10,
+                    0.01,
                     0.01
                 )
 
@@ -876,7 +876,7 @@ elif st.session_state.Navigation == "Image Analysis":
                     "IoU threshold",
                     0.10,
                     0.90,
-                    0.40,
+                    0.20,
                     0.05
                 )
 
