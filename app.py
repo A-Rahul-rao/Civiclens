@@ -116,7 +116,10 @@ header[data-testid="stHeader"] {
     display: none;
 }
 
-/* SIDEBAR */
+
+/* ============================================================
+   SIDEBAR
+============================================================ */
 
 section[data-testid="stSidebar"] {
     background: var(--sidebar);
@@ -124,14 +127,37 @@ section[data-testid="stSidebar"] {
 }
 
 section[data-testid="stSidebar"] > div {
-    padding-top: 1.8rem;
+    padding-top: 1.2rem;
 }
+
+/* BRAND CONTAINER */
+
+.brand-lockup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 0 22px 0;
+}
+
+/* CIVICLENS LOGO */
+
+.brand-icon {
+    width: 100px;
+    height: 88px;
+    margin-bottom: 5px;
+    display: block;
+}
+
+/* BRAND NAME */
 
 .brand {
     font-family: 'DM Sans', sans-serif;
-    font-size: 22px;
+    font-size: 27px;
     font-weight: 800;
-    letter-spacing: -1px;
+    letter-spacing: -1.2px;
+    line-height: 1.2;
     color: var(--text);
 }
 
@@ -139,13 +165,18 @@ section[data-testid="stSidebar"] > div {
     color: var(--accent);
 }
 
+/* BRAND TAGLINE */
+
 .brand-caption {
     font-family: 'IBM Plex Mono', monospace;
     color: var(--muted);
     font-size: 9px;
     letter-spacing: 1.5px;
-    margin-top: 5px;
+    margin-top: 10px;
+    white-space: nowrap;
 }
+
+/* SECTION LABELS */
 
 .sidebar-section {
     font-family: 'IBM Plex Mono', monospace;
@@ -155,16 +186,39 @@ section[data-testid="stSidebar"] > div {
     margin: 27px 0 12px 0;
 }
 
+/* DIVIDERS */
+
 .sidebar-divider {
     border-top: 1px solid var(--border);
-    margin: 25px 0;
+    margin: 22px 0;
 }
+
+/* NAVIGATION */
+
+section[data-testid="stSidebar"] div[role="radiogroup"] {
+    gap: 7px;
+}
+
+section[data-testid="stSidebar"] div[role="radiogroup"] label {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 9px 10px;
+    transition: background 0.2s ease;
+}
+
+section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+/* SYSTEM STATUS CARD */
 
 .sidebar-status {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 9px;
     padding: 15px;
+    margin-top: 5px;
 }
 
 .sidebar-status-label {
@@ -175,10 +229,13 @@ section[data-testid="stSidebar"] > div {
 }
 
 .sidebar-status-value {
+    font-family: 'DM Sans', sans-serif;
     font-size: 13px;
     font-weight: 600;
     margin-top: 7px;
 }
+
+/* BUILD INFORMATION */
 
 .sidebar-footer {
     font-family: 'IBM Plex Mono', monospace;
@@ -540,20 +597,68 @@ def navigate_to_analysis():
     st.session_state.Navigation = "Image Analysis"
 
 
+
 # ============================================================
 # 7. SIDEBAR
 # ============================================================
 
 with st.sidebar:
 
+    # --------------------------------------------------------
+    # CIVICLENS BRAND IDENTITY
+    # --------------------------------------------------------
+
     html("""
-    <div class="brand">CivicLens<span>.</span></div>
-    <div class="brand-caption">
-        INFRASTRUCTURE INTELLIGENCE
+    <div class="brand-lockup">
+
+        <svg class="brand-icon"
+             viewBox="0 0 120 100"
+             xmlns="http://www.w3.org/2000/svg">
+
+            <!-- Inspection frame -->
+            <g fill="none"
+               stroke="#8fc7a5"
+               stroke-width="7"
+               stroke-linecap="round">
+
+                <path d="M20 30 V18 Q20 12 27 12 H43"/>
+                <path d="M77 12 H93 Q100 12 100 19 V30"/>
+
+            </g>
+
+            <!-- Road symbol -->
+            <path d="M12 88 L48 45 H72 L108 88 H94 L67 57 H53 L26 88 Z"
+                  fill="#8fc7a5"/>
+
+            <!-- Road markings -->
+            <g fill="#151b1b">
+                <path d="M57 48 H63 V57 H57 Z"/>
+                <path d="M56 63 H64 V72 H56 Z"/>
+                <path d="M55 78 H65 V87 H55 Z"/>
+            </g>
+
+        </svg>
+
+        <div class="brand">
+            CivicLens<span>.</span>
+        </div>
+
+        <div class="brand-caption">
+            INFRASTRUCTURE INTELLIGENCE
+        </div>
+
     </div>
+
     <div class="sidebar-divider"></div>
-    <div class="sidebar-section">WORKSPACE</div>
+
+    <div class="sidebar-section">
+        WORKSPACE
+    </div>
     """)
+
+    # --------------------------------------------------------
+    # WORKSPACE NAVIGATION
+    # --------------------------------------------------------
 
     st.radio(
         "Navigation",
@@ -566,10 +671,9 @@ with st.sidebar:
         label_visibility="collapsed"
     )
 
-    html("""
-    <div class="sidebar-divider"></div>
-    <div class="sidebar-section">SYSTEM STATUS</div>
-    """)
+    # --------------------------------------------------------
+    # SYSTEM STATUS
+    # --------------------------------------------------------
 
     if MODEL_AVAILABLE:
         model_status = "MODEL AVAILABLE"
@@ -579,13 +683,20 @@ with st.sidebar:
         model_colour = "#d98282"
 
     html(f"""
+    <div class="sidebar-divider"></div>
+
+    <div class="sidebar-section">
+        SYSTEM STATUS
+    </div>
+
     <div class="sidebar-status">
 
         <div class="sidebar-status-label">
             APPLICATION
         </div>
 
-        <div class="sidebar-status-value" style="color:#8fc7a5">
+        <div class="sidebar-status-value"
+             style="color:#8fc7a5">
             OPERATIONAL
         </div>
 
@@ -606,7 +717,6 @@ with st.sidebar:
         CIVICLENS / BUILD 0.8
     </div>
     """)
-
 
 # ============================================================
 # 8. MISSION CONTROL
