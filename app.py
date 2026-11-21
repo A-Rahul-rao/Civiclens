@@ -3,10 +3,11 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from PIL import Image
+from PIL import Image, ImageOps
 from pathlib import Path
 from datetime import datetime
 from io import BytesIO
+from hashlib import sha256
 
 from backend.detector import detect_road_damage, MODEL_PATH
 
@@ -113,9 +114,21 @@ def get_class_name(class_id):
 
 
 def make_png_bytes(image):
+    """Convert a PIL image or array-like image to PNG bytes."""
+    if not isinstance(image, Image.Image):
+        image = Image.fromarray(np.asarray(image).astype(np.uint8))
+    if image.mode not in ("RGB", "RGBA", "L"):
+        image = image.convert("RGB")
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+def analysis_signature(file_bytes, confidence, iou_threshold, image_size):
+    """Identify the exact upload and settings used for an analysis."""
+    file_hash = sha256(file_bytes).hexdigest()
+    settings = f"{confidence:.3f}|{iou_threshold:.3f}|{int(image_size)}"
+    return sha256(f"{file_hash}|{settings}".encode("utf-8")).hexdigest()
 
 
 def navigate_to_analysis():
@@ -160,15 +173,15 @@ header[data-testid="stHeader"] {
     background: transparent;
 }
 
+/* Keep native Streamlit controls visible, including sidebar expand/collapse. */
 [data-testid="stToolbar"] {
-    display: none;
+    visibility: visible;
 }
 
 /* SIDEBAR SHELL */
 section[data-testid="stSidebar"] {
     background: var(--sidebar);
     border-right: 1px solid var(--border);
-    min-width: 260px;
 }
 
 section[data-testid="stSidebar"] > div {
@@ -744,6 +757,8 @@ elif st.session_state.Navigation == "Image Analysis":
     )
 
     if uploaded_file is None:
+        st.session_state.last_analysis = None
+        st.session_state.last_analysis_signature = None
         html("""
         <div class="panel" style="margin-top:18px">
             <div class="panel-tag">AWAITING INPUT</div>
@@ -758,11 +773,20 @@ elif st.session_state.Navigation == "Image Analysis":
 
     else:
         try:
-            image = Image.open(uploaded_file).convert("RGB")
+            uploaded_bytes = uploaded_file.getvalue()
+            if len(uploaded_bytes) > 15 * 1024 * 1024:
+                raise ValueError("Please upload an image smaller than 15 MB.")
+
+            image = Image.open(BytesIO(uploaded_bytes))
+            image = ImageOps.exif_transpose(image).convert("RGB")
             image_array = np.array(image)
 
             height, width = image_array.shape[:2]
-            file_size = uploaded_file.size / 1024
+            if width * height > 40_000_000:
+                raise ValueError("This image exceeds the 40-megapixel processing limit.")
+            if width < 32 or height < 32:
+                raise ValueError("Image dimensions are too small to analyse.")
+            file_size = len(uploaded_bytes) / 1024
 
             st.write("")
             st.write("")
@@ -789,7 +813,7 @@ elif st.session_state.Navigation == "Image Analysis":
             section_heading(
                 "03 / CONFIGURATION",
                 "Analysis parameters",
-                "Adjust the detection settings before running an inspection."
+                "Adjust detection settings before running an inspection. A lower confidence threshold can increase false positives."
             )
 
             p1, p2, p3 = st.columns(3)
@@ -821,6 +845,10 @@ elif st.session_state.Navigation == "Image Analysis":
                     index=0,
                     key="analysis_image_size"
                 )
+
+            current_signature = analysis_signature(
+                uploaded_bytes, confidence, iou_threshold, image_size
+            )
 
             st.write("")
 
@@ -892,17 +920,25 @@ elif st.session_state.Navigation == "Image Analysis":
                             "iou": iou_threshold,
                             "image_size": image_size,
                             "timestamp": datetime.now(),
-                            "filename": uploaded_file.name
+                            "filename": uploaded_file.name,
+                            "signature": current_signature
                         }
+                        st.session_state.last_analysis_signature = current_signature
 
                     except Exception as error:
+                        st.session_state.last_analysis = None
+                        st.session_state.last_analysis_signature = None
                         st.error("Analysis could not be completed.")
                         st.exception(error)
 
             # Show results only for the currently uploaded image.
             result = st.session_state.last_analysis
-            if result is not None and result.get("filename") != uploaded_file.name:
+            if (
+                result is not None
+                and st.session_state.get("last_analysis_signature") != current_signature
+            ):
                 result = None
+                st.info("The uploaded image or analysis settings changed. Run the analysis again to refresh the results.")
 
             if result is not None:
 
