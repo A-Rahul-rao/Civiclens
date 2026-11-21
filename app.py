@@ -1,4 +1,3 @@
-
 import streamlit as st
 import cv2
 import numpy as np
@@ -53,17 +52,74 @@ CLASS_NAMES = {
 
 
 # ============================================================
-# 4. HTML RENDERING
+# 4. HTML / REUSABLE HELPERS
 # ============================================================
 
 def html(content):
-    """
-    Use Streamlit's dedicated HTML renderer.
-
-    Unlike st.markdown(), this does not interpret indented
-    HTML lines as Markdown code blocks.
-    """
+    """Render trusted application HTML with Streamlit's HTML renderer."""
     st.html(content)
+
+
+def section_heading(number, title, description=None):
+    description_html = ""
+    if description:
+        description_html = (
+            f'<div class="section-description">{description}</div>'
+        )
+
+    html(f"""
+        <div class="section-index">{number}</div>
+        <div class="section-title">{title}</div>
+        {description_html}
+    """)
+
+
+def stat_card(label, value, note=""):
+    html(f"""
+        <div class="stat-card">
+            <div class="stat-label">{label}</div>
+            <div class="stat-value">{value}</div>
+            <div class="stat-note">{note}</div>
+        </div>
+    """)
+
+
+def panel_row(label, value):
+    html(f"""
+        <div class="data-row">
+            <span>{label}</span>
+            <span class="data-row-value">{value}</span>
+        </div>
+    """)
+
+
+def footer(page):
+    html(f"""
+        <div class="app-footer">
+            CIVICLENS / INFRASTRUCTURE INTELLIGENCE
+            <span class="footer-right">{page}</span>
+        </div>
+    """)
+
+
+def get_class_name(class_id):
+    try:
+        return CLASS_NAMES.get(
+            int(class_id),
+            f"Unknown class {class_id}"
+        )
+    except (TypeError, ValueError):
+        return f"Unknown class {class_id}"
+
+
+def make_png_bytes(image):
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def navigate_to_analysis():
+    st.session_state.Navigation = "Image Analysis"
 
 
 # ============================================================
@@ -72,7 +128,6 @@ def html(content):
 
 html("""
 <style>
-
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
 
 :root {
@@ -86,10 +141,7 @@ html("""
     --accent: #8fc7a5;
     --accent-dark: #263d34;
     --danger: #d98282;
-    --warning: #d7b477;
 }
-
-/* GLOBAL */
 
 .stApp {
     background: var(--background);
@@ -100,11 +152,7 @@ html, body, [class*="css"] {
     font-family: 'DM Sans', sans-serif;
 }
 
-#MainMenu {
-    visibility: hidden;
-}
-
-footer {
+#MainMenu, footer {
     visibility: hidden;
 }
 
@@ -116,41 +164,33 @@ header[data-testid="stHeader"] {
     display: none;
 }
 
-
-/* ============================================================
-   SIDEBAR
-============================================================ */
-
+/* SIDEBAR SHELL */
 section[data-testid="stSidebar"] {
     background: var(--sidebar);
     border-right: 1px solid var(--border);
+    min-width: 260px;
 }
 
 section[data-testid="stSidebar"] > div {
     padding-top: 1.2rem;
 }
 
-/* BRAND CONTAINER */
-
+/* BRAND LOCKUP */
 .brand-lockup {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 0 0 22px 0;
+    padding: 8px 0 22px 0;
 }
-
-/* CIVICLENS LOGO */
 
 .brand-icon {
     width: 100px;
     height: 88px;
-    margin-bottom: 5px;
     display: block;
+    margin-bottom: 5px;
 }
-
-/* BRAND NAME */
 
 .brand {
     font-family: 'DM Sans', sans-serif;
@@ -165,8 +205,6 @@ section[data-testid="stSidebar"] > div {
     color: var(--accent);
 }
 
-/* BRAND TAGLINE */
-
 .brand-caption {
     font-family: 'IBM Plex Mono', monospace;
     color: var(--muted);
@@ -176,24 +214,19 @@ section[data-testid="stSidebar"] > div {
     white-space: nowrap;
 }
 
-/* SECTION LABELS */
-
+/* SIDEBAR NAVIGATION */
 .sidebar-section {
     font-family: 'IBM Plex Mono', monospace;
     font-size: 10px;
     letter-spacing: 1.5px;
     color: var(--muted);
-    margin: 27px 0 12px 0;
+    margin: 22px 0 12px 0;
 }
-
-/* DIVIDERS */
 
 .sidebar-divider {
     border-top: 1px solid var(--border);
-    margin: 22px 0;
+    margin: 20px 0;
 }
-
-/* NAVIGATION */
 
 section[data-testid="stSidebar"] div[role="radiogroup"] {
     gap: 7px;
@@ -211,8 +244,7 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
     border-color: var(--border);
 }
 
-/* SYSTEM STATUS CARD */
-
+/* STATUS CARD */
 .sidebar-status {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -229,13 +261,10 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
 }
 
 .sidebar-status-value {
-    font-family: 'DM Sans', sans-serif;
     font-size: 13px;
     font-weight: 600;
     margin-top: 7px;
 }
-
-/* BUILD INFORMATION */
 
 .sidebar-footer {
     font-family: 'IBM Plex Mono', monospace;
@@ -245,25 +274,7 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
     margin-top: 25px;
 }
 
-/* NAVIGATION */
-
-section[data-testid="stSidebar"] div[role="radiogroup"] {
-    gap: 7px;
-}
-
-section[data-testid="stSidebar"] div[role="radiogroup"] label {
-    border: 1px solid transparent;
-    border-radius: 8px;
-    padding: 9px 10px;
-}
-
-section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
-    background: var(--surface);
-    border-color: var(--border);
-}
-
 /* PAGE HEADER */
-
 .kicker {
     font-family: 'IBM Plex Mono', monospace;
     font-size: 10px;
@@ -311,7 +322,6 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
 }
 
 /* SECTION HEADINGS */
-
 .section-index {
     font-family: 'IBM Plex Mono', monospace;
     font-size: 10px;
@@ -335,7 +345,6 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
 }
 
 /* STAT CARDS */
-
 .stat-card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -357,6 +366,7 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
     font-weight: 700;
     letter-spacing: -1px;
     color: var(--text);
+    overflow-wrap: anywhere;
 }
 
 .stat-note {
@@ -366,7 +376,6 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
 }
 
 /* PANELS */
-
 .panel {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -397,7 +406,6 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
 }
 
 /* DATA ROWS */
-
 .data-row {
     display: flex;
     justify-content: space-between;
@@ -413,26 +421,12 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
     border-bottom: none;
 }
 
-.data-row-label {
-    color: var(--muted);
-}
-
 .data-row-value {
     color: var(--accent);
     text-align: right;
 }
 
-/* CLASS NUMBER */
-
-.class-number {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 10px;
-    color: var(--accent);
-    margin-right: 9px;
-}
-
 /* FOOTER */
-
 .app-footer {
     border-top: 1px solid var(--border);
     padding-top: 16px;
@@ -447,8 +441,7 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
     float: right;
 }
 
-/* STREAMLIT BUTTONS */
-
+/* BUTTONS */
 .stButton > button {
     background: var(--accent);
     color: #102018;
@@ -456,6 +449,7 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
     border-radius: 7px;
     font-weight: 700;
     padding: 10px 18px;
+    min-height: 44px;
     transition: 0.2s ease;
 }
 
@@ -477,8 +471,7 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
     color: var(--accent);
 }
 
-/* FILE UPLOADER */
-
+/* UPLOADER AND TABLE */
 div[data-testid="stFileUploader"] {
     background: var(--surface);
     border: 1px dashed var(--border);
@@ -486,28 +479,23 @@ div[data-testid="stFileUploader"] {
     padding: 10px;
 }
 
-/* DATAFRAME */
-
 div[data-testid="stDataFrame"] {
     border: 1px solid var(--border);
     border-radius: 8px;
 }
 
-/* WIDGET LABELS */
-
+/* INPUT LABELS */
 .stSlider label,
 .stSelectbox label {
     color: var(--text) !important;
 }
 
 /* DIVIDERS */
-
 hr {
     border-color: var(--border);
 }
 
 /* RESPONSIVE */
-
 @media (max-width: 768px) {
     .page-title {
         font-size: 29px;
@@ -515,150 +503,60 @@ hr {
 
     .stat-card {
         min-height: 110px;
+        padding: 14px;
+    }
+
+    .brand-caption {
+        font-size: 8px;
+        letter-spacing: 1px;
     }
 }
-
 </style>
 """)
 
 
 # ============================================================
-# 6. REUSABLE COMPONENTS
-# ============================================================
-
-def section_heading(number, title, description=None):
-
-    description_html = ""
-
-    if description:
-        description_html = (
-            f'<div class="section-description">{description}</div>'
-        )
-
-    html(f"""
-    <div class="section-index">{number}</div>
-    <div class="section-title">{title}</div>
-    {description_html}
-    """)
-
-
-def stat_card(label, value, note=""):
-
-    html(f"""
-    <div class="stat-card">
-        <div class="stat-label">{label}</div>
-        <div class="stat-value">{value}</div>
-        <div class="stat-note">{note}</div>
-    </div>
-    """)
-
-
-def panel_row(label, value):
-
-    html(f"""
-    <div class="data-row">
-        <span>{label}</span>
-        <span class="data-row-value">{value}</span>
-    </div>
-    """)
-
-
-def footer(page):
-
-    html(f"""
-    <div class="app-footer">
-        CIVICLENS / INFRASTRUCTURE INTELLIGENCE
-        <span class="footer-right">{page}</span>
-    </div>
-    """)
-
-
-def get_class_name(class_id):
-
-    try:
-        return CLASS_NAMES.get(
-            int(class_id),
-            f"Unknown class {class_id}"
-        )
-    except (TypeError, ValueError):
-        return f"Unknown class {class_id}"
-
-
-def make_png_bytes(image):
-
-    buffer = BytesIO()
-    image.save(buffer, format="PNG")
-
-    return buffer.getvalue()
-
-
-def navigate_to_analysis():
-
-    st.session_state.Navigation = "Image Analysis"
-
-
-
-# ============================================================
-# 7. SIDEBAR
+# 6. SIDEBAR
 # ============================================================
 
 with st.sidebar:
 
-    # --------------------------------------------------------
-    # CIVICLENS BRAND IDENTITY
-    # --------------------------------------------------------
-
     html("""
     <div class="brand-lockup">
-
         <svg class="brand-icon"
              viewBox="0 0 120 100"
-             xmlns="http://www.w3.org/2000/svg">
+             xmlns="http://www.w3.org/2000/svg"
+             role="img"
+             aria-label="CivicLens road inspection logo">
 
-            <!-- Inspection frame -->
             <g fill="none"
                stroke="#8fc7a5"
                stroke-width="7"
                stroke-linecap="round">
-
                 <path d="M20 30 V18 Q20 12 27 12 H43"/>
                 <path d="M77 12 H93 Q100 12 100 19 V30"/>
-
             </g>
 
-            <!-- Road symbol -->
             <path d="M12 88 L48 45 H72 L108 88 H94 L67 57 H53 L26 88 Z"
                   fill="#8fc7a5"/>
 
-            <!-- Road markings -->
             <g fill="#151b1b">
                 <path d="M57 48 H63 V57 H57 Z"/>
                 <path d="M56 63 H64 V72 H56 Z"/>
                 <path d="M55 78 H65 V87 H55 Z"/>
             </g>
-
         </svg>
 
-        <div class="brand">
-            CivicLens<span>.</span>
-        </div>
+        <div class="brand">CivicLens<span>.</span></div>
 
         <div class="brand-caption">
             INFRASTRUCTURE INTELLIGENCE
         </div>
-
     </div>
 
     <div class="sidebar-divider"></div>
-
-    <div class="sidebar-section">
-        WORKSPACE
-    </div>
+    <div class="sidebar-section">WORKSPACE</div>
     """)
-
-    # --------------------------------------------------------
-    # WORKSPACE NAVIGATION
-    # --------------------------------------------------------
 
     st.radio(
         "Navigation",
@@ -671,55 +569,37 @@ with st.sidebar:
         label_visibility="collapsed"
     )
 
-    # --------------------------------------------------------
-    # SYSTEM STATUS
-    # --------------------------------------------------------
-
-    if MODEL_AVAILABLE:
-        model_status = "MODEL AVAILABLE"
-        model_colour = "#8fc7a5"
-    else:
-        model_status = "MODEL NOT FOUND"
-        model_colour = "#d98282"
+    model_status = (
+        "MODEL AVAILABLE" if MODEL_AVAILABLE else "MODEL NOT FOUND"
+    )
+    model_colour = "#8fc7a5" if MODEL_AVAILABLE else "#d98282"
 
     html(f"""
     <div class="sidebar-divider"></div>
-
-    <div class="sidebar-section">
-        SYSTEM STATUS
-    </div>
+    <div class="sidebar-section">SYSTEM STATUS</div>
 
     <div class="sidebar-status">
-
-        <div class="sidebar-status-label">
-            APPLICATION
-        </div>
-
-        <div class="sidebar-status-value"
-             style="color:#8fc7a5">
+        <div class="sidebar-status-label">APPLICATION</div>
+        <div class="sidebar-status-value" style="color:#8fc7a5">
             OPERATIONAL
         </div>
 
         <div style="height:15px"></div>
 
-        <div class="sidebar-status-label">
-            DETECTION MODEL
-        </div>
-
-        <div class="sidebar-status-value"
-             style="color:{model_colour}">
+        <div class="sidebar-status-label">DETECTION MODEL</div>
+        <div class="sidebar-status-value" style="color:{model_colour}">
             {model_status}
         </div>
-
     </div>
 
     <div class="sidebar-footer">
-        CIVICLENS / BUILD 0.8
+        CIVICLENS / BUILD 0.9
     </div>
     """)
 
+
 # ============================================================
-# 8. MISSION CONTROL
+# 7. MISSION CONTROL
 # ============================================================
 
 if st.session_state.Navigation == "Mission Control":
@@ -727,16 +607,9 @@ if st.session_state.Navigation == "Mission Control":
     header_left, header_right = st.columns([4, 1])
 
     with header_left:
-
         html("""
-        <div class="kicker">
-            CIVICLENS / OPERATIONS OVERVIEW
-        </div>
-
-        <div class="page-title">
-            Infrastructure overview.
-        </div>
-
+        <div class="kicker">CIVICLENS / OPERATIONS OVERVIEW</div>
+        <div class="page-title">Infrastructure overview.</div>
         <div class="page-description">
             Monitor your road analysis workspace, review system
             availability and access your inspection tools.
@@ -744,7 +617,6 @@ if st.session_state.Navigation == "Mission Control":
         """)
 
     with header_right:
-
         html("""
         <div style="padding-top:10px;text-align:right">
             <div class="live-indicator">
@@ -757,19 +629,12 @@ if st.session_state.Navigation == "Mission Control":
     st.write("")
     st.write("")
 
-    section_heading(
-        "01 / OVERVIEW",
-        "Workspace at a glance"
-    )
+    section_heading("01 / OVERVIEW", "Workspace at a glance")
 
     c1, c2, c3, c4 = st.columns(4)
 
     with c1:
-        stat_card(
-            "DAMAGE CLASSES",
-            "04",
-            "Supported categories"
-        )
+        stat_card("DAMAGE CLASSES", "04", "Supported categories")
 
     with c2:
         stat_card(
@@ -779,11 +644,7 @@ if st.session_state.Navigation == "Mission Control":
         )
 
     with c3:
-        stat_card(
-            "IMAGE ENGINE",
-            "OpenCV",
-            "Image processing"
-        )
+        stat_card("IMAGE ENGINE", "OpenCV", "Image processing")
 
     with c4:
         stat_card(
@@ -804,17 +665,10 @@ if st.session_state.Navigation == "Mission Control":
     left, right = st.columns([1.3, 1])
 
     with left:
-
         html("""
         <div class="panel">
-            <div class="panel-tag">
-                01 / IMAGE PROCESSING
-            </div>
-
-            <div class="panel-title">
-                Image Analysis Lab
-            </div>
-
+            <div class="panel-tag">01 / IMAGE PROCESSING</div>
+            <div class="panel-title">Image Analysis Lab</div>
             <div class="panel-description">
                 Upload road images, inspect image properties,
                 perform edge analysis and run AI-assisted
@@ -824,7 +678,6 @@ if st.session_state.Navigation == "Mission Control":
         """)
 
         st.write("")
-
         st.button(
             "Open Image Analysis  →",
             use_container_width=True,
@@ -832,38 +685,27 @@ if st.session_state.Navigation == "Mission Control":
         )
 
     with right:
-
         html("""
         <div class="panel">
-
-            <div class="panel-tag">
-                02 / CLASSIFICATION
-            </div>
-
-            <div class="panel-title">
-                Supported damage classes
-            </div>
+            <div class="panel-tag">02 / CLASSIFICATION</div>
+            <div class="panel-title">Supported damage classes</div>
 
             <div class="data-row">
-                <span><span class="class-number">01</span>Longitudinal crack</span>
+                <span>01 &nbsp; Longitudinal crack</span>
                 <span class="data-row-value">01</span>
             </div>
-
             <div class="data-row">
-                <span><span class="class-number">02</span>Transverse crack</span>
+                <span>02 &nbsp; Transverse crack</span>
                 <span class="data-row-value">02</span>
             </div>
-
             <div class="data-row">
-                <span><span class="class-number">03</span>Alligator crack</span>
+                <span>03 &nbsp; Alligator crack</span>
                 <span class="data-row-value">03</span>
             </div>
-
             <div class="data-row">
-                <span><span class="class-number">04</span>Pothole</span>
+                <span>04 &nbsp; Pothole</span>
                 <span class="data-row-value">04</span>
             </div>
-
         </div>
         """)
 
@@ -871,20 +713,14 @@ if st.session_state.Navigation == "Mission Control":
 
 
 # ============================================================
-# 9. IMAGE ANALYSIS LAB
+# 8. IMAGE ANALYSIS LAB
 # ============================================================
 
 elif st.session_state.Navigation == "Image Analysis":
 
     html("""
-    <div class="kicker">
-        CIVICLENS / INSPECTION WORKSPACE
-    </div>
-
-    <div class="page-title">
-        Image Analysis Lab.
-    </div>
-
+    <div class="kicker">CIVICLENS / INSPECTION WORKSPACE</div>
+    <div class="page-title">Image Analysis Lab.</div>
     <div class="page-description">
         Inspect road imagery, examine visual features and run
         AI-assisted road damage detection.
@@ -903,36 +739,25 @@ elif st.session_state.Navigation == "Image Analysis":
     uploaded_file = st.file_uploader(
         "Choose a road image",
         type=["jpg", "jpeg", "jfif", "png"],
-        label_visibility="collapsed"
+        label_visibility="collapsed",
+        key="road_image_upload"
     )
 
     if uploaded_file is None:
-
         html("""
         <div class="panel" style="margin-top:18px">
-
-            <div class="panel-tag">
-                AWAITING INPUT
-            </div>
-
-            <div class="panel-title">
-                No inspection image selected
-            </div>
-
+            <div class="panel-tag">AWAITING INPUT</div>
+            <div class="panel-title">No inspection image selected</div>
             <div class="panel-description">
                 Upload a road image to begin visual inspection,
                 image processing and AI-assisted damage detection.
             </div>
-
         </div>
         """)
-
         footer("IMAGE ANALYSIS LAB")
 
     else:
-
         try:
-
             image = Image.open(uploaded_file).convert("RGB")
             image_array = np.array(image)
 
@@ -942,10 +767,7 @@ elif st.session_state.Navigation == "Image Analysis":
             st.write("")
             st.write("")
 
-            section_heading(
-                "02 / TELEMETRY",
-                "Image properties"
-            )
+            section_heading("02 / TELEMETRY", "Image properties")
 
             t1, t2, t3, t4 = st.columns(4)
 
@@ -975,42 +797,46 @@ elif st.session_state.Navigation == "Image Analysis":
             with p1:
                 confidence = st.slider(
                     "Detection confidence",
-                    0.01,
-                    0.50,
-                    0.01,
-                    0.01
+                    min_value=0.01,
+                    max_value=0.50,
+                    value=0.01,
+                    step=0.01,
+                    key="analysis_confidence"
                 )
 
             with p2:
                 iou_threshold = st.slider(
                     "IoU threshold",
-                    0.10,
-                    0.90,
-                    0.20,
-                    0.05
+                    min_value=0.10,
+                    max_value=0.90,
+                    value=0.20,
+                    step=0.05,
+                    key="analysis_iou"
                 )
 
             with p3:
                 image_size = st.selectbox(
                     "Inference image size",
-                    [640, 768, 960]
+                    [640, 768, 960],
+                    index=0,
+                    key="analysis_image_size"
                 )
 
             st.write("")
 
-            if st.button(
+            run_analysis = st.button(
                 "Run image analysis  →",
-                use_container_width=True
-            ):
+                use_container_width=True,
+                type="primary",
+                key="run_image_analysis"
+            )
 
+            if run_analysis:
                 with st.spinner(
                     "Processing image and running detection..."
                 ):
-
                     try:
-
-                        # OPENCV PROCESSING
-
+                        # OpenCV image processing
                         gray_image = cv2.cvtColor(
                             image_array,
                             cv2.COLOR_RGB2GRAY
@@ -1026,13 +852,8 @@ elif st.session_state.Navigation == "Image Analysis":
                             np.count_nonzero(edges) / edges.size
                         ) * 100
 
-                        mean_brightness = float(
-                            np.mean(gray_image)
-                        )
-
-                        contrast = float(
-                            np.std(gray_image)
-                        )
+                        mean_brightness = float(np.mean(gray_image))
+                        contrast = float(np.std(gray_image))
 
                         histogram = cv2.calcHist(
                             [gray_image],
@@ -1042,8 +863,7 @@ elif st.session_state.Navigation == "Image Analysis":
                             [0, 256]
                         ).flatten()
 
-                        # YOLO DETECTION
-
+                        # YOLO detection
                         if not MODEL_AVAILABLE:
                             raise FileNotFoundError(
                                 f"Model weights not found: {MODEL_PATH}"
@@ -1056,8 +876,7 @@ elif st.session_state.Navigation == "Image Analysis":
                             iou=iou_threshold
                         )
 
-                        # SAVE ANALYSIS
-
+                        # Save results in session state
                         st.session_state.analysis_count += 1
 
                         st.session_state.last_analysis = {
@@ -1065,23 +884,25 @@ elif st.session_state.Navigation == "Image Analysis":
                             "annotated": annotated_image,
                             "edges": edges,
                             "histogram": histogram,
-                            "detections": detections,
+                            "detections": detections or [],
                             "edge_ratio": edge_ratio,
                             "brightness": mean_brightness,
                             "contrast": contrast,
                             "confidence": confidence,
                             "iou": iou_threshold,
                             "image_size": image_size,
-                            "timestamp": datetime.now()
+                            "timestamp": datetime.now(),
+                            "filename": uploaded_file.name
                         }
 
                     except Exception as error:
                         st.error("Analysis could not be completed.")
                         st.exception(error)
 
-            # RESULTS
-
+            # Show results only for the currently uploaded image.
             result = st.session_state.last_analysis
+            if result is not None and result.get("filename") != uploaded_file.name:
+                result = None
 
             if result is not None:
 
@@ -1145,7 +966,7 @@ elif st.session_state.Navigation == "Image Analysis":
                     "Road damage detection"
                 )
 
-                detections = result["detections"] or []
+                detections = result["detections"]
 
                 class_counts = {
                     name: 0 for name in CLASS_NAMES.values()
@@ -1154,7 +975,6 @@ elif st.session_state.Navigation == "Image Analysis":
                 report_rows = []
 
                 for detection in detections:
-
                     class_name = get_class_name(
                         detection.get("class_id", -1)
                     )
@@ -1188,10 +1008,8 @@ elif st.session_state.Navigation == "Image Analysis":
                     )
 
                 with r2:
-
                     distinct_classes = sum(
-                        count > 0
-                        for count in class_counts.values()
+                        count > 0 for count in class_counts.values()
                     )
 
                     stat_card(
@@ -1203,28 +1021,23 @@ elif st.session_state.Navigation == "Image Analysis":
                 st.write("")
                 st.write("")
 
+                report_df = pd.DataFrame(
+                    report_rows,
+                    columns=[
+                        "Damage class",
+                        "Confidence (%)",
+                        "Bounding box"
+                    ]
+                )
+
                 if detections:
-
                     st.markdown("**Detection report**")
-
-                    report_df = pd.DataFrame(report_rows)
-
                     st.dataframe(
                         report_df,
                         use_container_width=True,
                         hide_index=True
                     )
-
                 else:
-
-                    report_df = pd.DataFrame(
-                        columns=[
-                            "Damage class",
-                            "Confidence (%)",
-                            "Bounding box"
-                        ]
-                    )
-
                     st.info(
                         "No detections were returned at this confidence "
                         "threshold. This does not prove the image is free "
@@ -1232,7 +1045,6 @@ elif st.session_state.Navigation == "Image Analysis":
                     )
 
                 st.markdown("**Annotated inspection image**")
-
                 st.image(
                     result["annotated"],
                     use_container_width=True
@@ -1241,9 +1053,7 @@ elif st.session_state.Navigation == "Image Analysis":
                 download1, download2 = st.columns(2)
 
                 with download1:
-
                     try:
-
                         annotated_png = make_png_bytes(
                             Image.fromarray(
                                 np.asarray(
@@ -1259,14 +1069,12 @@ elif st.session_state.Navigation == "Image Analysis":
                             "image/png",
                             use_container_width=True
                         )
-
                     except Exception as error:
                         st.warning(
                             f"Image download unavailable: {error}"
                         )
 
                 with download2:
-
                     csv_data = report_df.to_csv(
                         index=False
                     ).encode("utf-8")
@@ -1295,30 +1103,18 @@ elif st.session_state.Navigation == "Image Analysis":
                 })
 
                 with chart_col:
-
                     st.bar_chart(
-                        distribution_df.set_index(
-                            "Damage category"
-                        ),
+                        distribution_df.set_index("Damage category"),
                         use_container_width=True
                     )
 
                 with summary_col:
-
                     st.markdown("**Category summary**")
-
                     for name, count in class_counts.items():
                         panel_row(name, str(count))
 
                 st.write("")
                 st.write("")
-
-                if detections:
-
-                    max_confidence = max(
-                        float(d.get("confidence", 0))
-                        for d in detections
-                    )
 
                 st.info(
                     "CivicLens provides AI-generated inspection candidates, "
@@ -1328,34 +1124,25 @@ elif st.session_state.Navigation == "Image Analysis":
 
                 st.caption(
                     "Last analysis: "
-                    + result["timestamp"].strftime(
-                        "%d %b %Y, %H:%M:%S"
-                    )
+                    + result["timestamp"].strftime("%d %b %Y, %H:%M:%S")
                 )
 
             footer("IMAGE ANALYSIS LAB")
 
         except Exception as error:
-
             st.error("Unable to open the uploaded image.")
             st.exception(error)
 
 
 # ============================================================
-# 10. SYSTEM INFORMATION
+# 9. SYSTEM INFORMATION
 # ============================================================
 
 elif st.session_state.Navigation == "System Information":
 
     html("""
-    <div class="kicker">
-        CIVICLENS / TECHNICAL DOCUMENTATION
-    </div>
-
-    <div class="page-title">
-        System information.
-    </div>
-
+    <div class="kicker">CIVICLENS / TECHNICAL DOCUMENTATION</div>
+    <div class="page-title">System information.</div>
     <div class="page-description">
         Explore the architecture, technologies, processing
         workflow and development status of CivicLens.
@@ -1364,8 +1151,6 @@ elif st.session_state.Navigation == "System Information":
 
     st.write("")
     st.write("")
-
-    # TECHNOLOGY STACK
 
     section_heading(
         "01 / TECHNOLOGY",
@@ -1376,86 +1161,32 @@ elif st.session_state.Navigation == "System Information":
     tech_left, tech_right = st.columns(2)
 
     with tech_left:
-
         html("""
         <div class="panel">
-
-            <div class="panel-tag">
-                APPLICATION LAYER
-            </div>
-
-            <div class="panel-title">
-                Application & data
-            </div>
-
-            <div class="data-row">
-                <span>Python</span>
-                <span class="data-row-value">Core language</span>
-            </div>
-
-            <div class="data-row">
-                <span>Streamlit</span>
-                <span class="data-row-value">Web interface</span>
-            </div>
-
-            <div class="data-row">
-                <span>NumPy</span>
-                <span class="data-row-value">Numerical computing</span>
-            </div>
-
-            <div class="data-row">
-                <span>Pandas</span>
-                <span class="data-row-value">Data reporting</span>
-            </div>
-
-            <div class="data-row">
-                <span>Pillow</span>
-                <span class="data-row-value">Image handling</span>
-            </div>
-
+            <div class="panel-tag">APPLICATION LAYER</div>
+            <div class="panel-title">Application & data</div>
+            <div class="data-row"><span>Python</span><span class="data-row-value">Core language</span></div>
+            <div class="data-row"><span>Streamlit</span><span class="data-row-value">Web interface</span></div>
+            <div class="data-row"><span>NumPy</span><span class="data-row-value">Numerical computing</span></div>
+            <div class="data-row"><span>Pandas</span><span class="data-row-value">Data reporting</span></div>
+            <div class="data-row"><span>Pillow</span><span class="data-row-value">Image handling</span></div>
         </div>
         """)
 
     with tech_right:
-
         html("""
         <div class="panel">
-
-            <div class="panel-tag">
-                VISION & AI LAYER
-            </div>
-
-            <div class="panel-title">
-                Computer vision & AI
-            </div>
-
-            <div class="data-row">
-                <span>OpenCV</span>
-                <span class="data-row-value">Image processing</span>
-            </div>
-
-            <div class="data-row">
-                <span>Ultralytics</span>
-                <span class="data-row-value">Detection framework</span>
-            </div>
-
-            <div class="data-row">
-                <span>YOLO</span>
-                <span class="data-row-value">Object detection</span>
-            </div>
-
-            <div class="data-row">
-                <span>PyTorch</span>
-                <span class="data-row-value">Deep learning</span>
-            </div>
-
+            <div class="panel-tag">VISION & AI LAYER</div>
+            <div class="panel-title">Computer vision & AI</div>
+            <div class="data-row"><span>OpenCV</span><span class="data-row-value">Image processing</span></div>
+            <div class="data-row"><span>Ultralytics</span><span class="data-row-value">Detection framework</span></div>
+            <div class="data-row"><span>YOLO</span><span class="data-row-value">Object detection</span></div>
+            <div class="data-row"><span>PyTorch</span><span class="data-row-value">Deep learning</span></div>
         </div>
         """)
 
     st.write("")
     st.write("")
-
-    # PROCESSING PIPELINE
 
     section_heading(
         "02 / PIPELINE",
@@ -1466,91 +1197,33 @@ elif st.session_state.Navigation == "System Information":
     pipeline_left, pipeline_right = st.columns(2)
 
     with pipeline_left:
-
         html("""
         <div class="panel">
-
-            <div class="panel-tag">
-                PROCESS 01
-            </div>
-
-            <div class="panel-title">
-                Image processing
-            </div>
-
-            <div class="data-row">
-                <span>01. Image upload</span>
-                <span class="data-row-value">INPUT</span>
-            </div>
-
-            <div class="data-row">
-                <span>02. Image conversion</span>
-                <span class="data-row-value">OPENCV</span>
-            </div>
-
-            <div class="data-row">
-                <span>03. Grayscale conversion</span>
-                <span class="data-row-value">PROCESSING</span>
-            </div>
-
-            <div class="data-row">
-                <span>04. Canny edge detection</span>
-                <span class="data-row-value">ANALYSIS</span>
-            </div>
-
-            <div class="data-row">
-                <span>05. Image metrics</span>
-                <span class="data-row-value">OUTPUT</span>
-            </div>
-
+            <div class="panel-tag">PROCESS 01</div>
+            <div class="panel-title">Image processing</div>
+            <div class="data-row"><span>01. Image upload</span><span class="data-row-value">INPUT</span></div>
+            <div class="data-row"><span>02. Image conversion</span><span class="data-row-value">OPENCV</span></div>
+            <div class="data-row"><span>03. Grayscale conversion</span><span class="data-row-value">PROCESSING</span></div>
+            <div class="data-row"><span>04. Canny edge detection</span><span class="data-row-value">ANALYSIS</span></div>
+            <div class="data-row"><span>05. Image metrics</span><span class="data-row-value">OUTPUT</span></div>
         </div>
         """)
 
     with pipeline_right:
-
         html("""
         <div class="panel">
-
-            <div class="panel-tag">
-                PROCESS 02
-            </div>
-
-            <div class="panel-title">
-                AI detection
-            </div>
-
-            <div class="data-row">
-                <span>01. Image input</span>
-                <span class="data-row-value">INPUT</span>
-            </div>
-
-            <div class="data-row">
-                <span>02. YOLO inference</span>
-                <span class="data-row-value">MODEL</span>
-            </div>
-
-            <div class="data-row">
-                <span>03. Bounding box generation</span>
-                <span class="data-row-value">DETECTION</span>
-            </div>
-
-            <div class="data-row">
-                <span>04. Class identification</span>
-                <span class="data-row-value">CLASSIFICATION</span>
-            </div>
-
-            <div class="data-row">
-                <span>05. Report generation</span>
-                <span class="data-row-value">OUTPUT</span>
-            </div>
-
+            <div class="panel-tag">PROCESS 02</div>
+            <div class="panel-title">AI detection</div>
+            <div class="data-row"><span>01. Image input</span><span class="data-row-value">INPUT</span></div>
+            <div class="data-row"><span>02. YOLO inference</span><span class="data-row-value">MODEL</span></div>
+            <div class="data-row"><span>03. Bounding box generation</span><span class="data-row-value">DETECTION</span></div>
+            <div class="data-row"><span>04. Class identification</span><span class="data-row-value">CLASSIFICATION</span></div>
+            <div class="data-row"><span>05. Report generation</span><span class="data-row-value">OUTPUT</span></div>
         </div>
         """)
 
     st.write("")
     st.write("")
-
-    # DAMAGE CLASS DEFINITIONS
 
     section_heading(
         "03 / CLASSIFICATION",
@@ -1559,65 +1232,33 @@ elif st.session_state.Navigation == "System Information":
     )
 
     definitions = [
-        (
-            "01",
-            "Longitudinal crack",
-            "A crack running approximately parallel to the direction of the road."
-        ),
-        (
-            "02",
-            "Transverse crack",
-            "A crack running approximately across the direction of the road."
-        ),
-        (
-            "03",
-            "Alligator crack",
-            "A network of interconnected cracks forming a pattern resembling reptile skin."
-        ),
-        (
-            "04",
-            "Pothole",
-            "A localised depression or cavity in the road surface."
-        )
+        ("01", "Longitudinal crack",
+         "A crack running approximately parallel to the direction of the road."),
+        ("02", "Transverse crack",
+         "A crack running approximately across the direction of the road."),
+        ("03", "Alligator crack",
+         "A network of interconnected cracks forming a pattern resembling reptile skin."),
+        ("04", "Pothole",
+         "A localised depression or cavity in the road surface.")
     ]
 
     for number, name, description in definitions:
-
         html(f"""
         <div class="panel" style="margin-bottom:10px">
-
-            <div style="
-                display:flex;
-                align-items:flex-start;
-                gap:18px">
-
-                <div style="
-                    font-family:'IBM Plex Mono',monospace;
-                    color:var(--accent);
-                    font-size:12px;
-                    padding-top:2px">
+            <div style="display:flex;align-items:flex-start;gap:18px">
+                <div style="font-family:'IBM Plex Mono',monospace;color:var(--accent);font-size:12px;padding-top:2px">
                     {number}
                 </div>
-
                 <div>
-                    <div class="panel-title">
-                        {name}
-                    </div>
-
-                    <div class="panel-description">
-                        {description}
-                    </div>
+                    <div class="panel-title">{name}</div>
+                    <div class="panel-description">{description}</div>
                 </div>
-
             </div>
-
         </div>
         """)
 
     st.write("")
     st.write("")
-
-    # DEVELOPMENT STATUS
 
     section_heading(
         "04 / DEVELOPMENT",
@@ -1628,115 +1269,41 @@ elif st.session_state.Navigation == "System Information":
     status_left, status_right = st.columns([1.2, 1])
 
     with status_left:
-
         html("""
         <div class="panel">
-
-            <div class="panel-tag">
-                IMPLEMENTATION TRACKER
-            </div>
-
-            <div class="panel-title">
-                Development milestones
-            </div>
-
-            <div class="data-row">
-                <span>Dataset preparation</span>
-                <span class="data-row-value">COMPLETED</span>
-            </div>
-
-            <div class="data-row">
-                <span>Baseline model training</span>
-                <span class="data-row-value">COMPLETED</span>
-            </div>
-
-            <div class="data-row">
-                <span>Application interface</span>
-                <span class="data-row-value">OPERATIONAL</span>
-            </div>
-
-            <div class="data-row">
-                <span>OpenCV integration</span>
-                <span class="data-row-value">OPERATIONAL</span>
-            </div>
-
-            <div class="data-row">
-                <span>YOLO integration</span>
-                <span class="data-row-value">OPERATIONAL</span>
-            </div>
-
-            <div class="data-row">
-                <span>Detection visualisation</span>
-                <span class="data-row-value">INTEGRATED</span>
-            </div>
-
-            <div class="data-row">
-                <span>Report generation</span>
-                <span class="data-row-value">INTEGRATED</span>
-            </div>
-
+            <div class="panel-tag">IMPLEMENTATION TRACKER</div>
+            <div class="panel-title">Development milestones</div>
+            <div class="data-row"><span>Dataset preparation</span><span class="data-row-value">COMPLETED</span></div>
+            <div class="data-row"><span>Baseline model training</span><span class="data-row-value">COMPLETED</span></div>
+            <div class="data-row"><span>Application interface</span><span class="data-row-value">OPERATIONAL</span></div>
+            <div class="data-row"><span>OpenCV integration</span><span class="data-row-value">OPERATIONAL</span></div>
+            <div class="data-row"><span>YOLO integration</span><span class="data-row-value">OPERATIONAL</span></div>
+            <div class="data-row"><span>Detection visualisation</span><span class="data-row-value">INTEGRATED</span></div>
+            <div class="data-row"><span>Report generation</span><span class="data-row-value">INTEGRATED</span></div>
         </div>
         """)
 
     with status_right:
-
-        html("""
+        model_label = "READY" if MODEL_AVAILABLE else "UNAVAILABLE"
+        html(f"""
         <div class="panel">
-
-            <div class="panel-tag">
-                APPLICATION DETAILS
-            </div>
-
-            <div class="panel-title">
-                System overview
-            </div>
-
-            <div class="data-row">
-                <span>Application</span>
-                <span class="data-row-value">CivicLens</span>
-            </div>
-
-            <div class="data-row">
-                <span>Interface</span>
-                <span class="data-row-value">Streamlit</span>
-            </div>
-
-            <div class="data-row">
-                <span>Vision engine</span>
-                <span class="data-row-value">OpenCV</span>
-            </div>
-
-            <div class="data-row">
-                <span>AI framework</span>
-                <span class="data-row-value">Ultralytics</span>
-            </div>
-
-            <div class="data-row">
-                <span>Model availability</span>
-                <span class="data-row-value">
-                    {"READY" if MODEL_AVAILABLE else "UNAVAILABLE"}
-                </span>
-            </div>
-
+            <div class="panel-tag">APPLICATION DETAILS</div>
+            <div class="panel-title">System overview</div>
+            <div class="data-row"><span>Application</span><span class="data-row-value">CivicLens</span></div>
+            <div class="data-row"><span>Interface</span><span class="data-row-value">Streamlit</span></div>
+            <div class="data-row"><span>Vision engine</span><span class="data-row-value">OpenCV</span></div>
+            <div class="data-row"><span>AI framework</span><span class="data-row-value">Ultralytics</span></div>
+            <div class="data-row"><span>Model availability</span><span class="data-row-value">{model_label}</span></div>
         </div>
         """)
 
     st.write("")
     st.write("")
 
-    # DISCLAIMER
-
     html("""
     <div class="panel">
-
-        <div class="panel-tag">
-            IMPORTANT INFORMATION
-        </div>
-
-        <div class="panel-title">
-            AI-assisted inspection
-        </div>
-
+        <div class="panel-tag">IMPORTANT INFORMATION</div>
+        <div class="panel-title">AI-assisted inspection</div>
         <div class="panel-description">
             CivicLens is a prototype designed to assist with
             road-surface inspection. Its predictions are not
@@ -1744,7 +1311,6 @@ elif st.session_state.Navigation == "System Information":
             All model-generated detections should be independently
             reviewed and verified.
         </div>
-
     </div>
     """)
 
